@@ -33,7 +33,7 @@ compatibility probe fails at **fixtures** for DSH `0.3.0-rc.3`, Cordis `4.2.1`.
 |---|---|---|---|---|
 | W1 | research | AC1, AC2, AC3 | done | Report: research/dsh-0.3.0-delta.md; prototype 93/93 green in /tmp/shake-compat |
 | W2 | impl | AC2, AC3, AC4, AC5 | done | Orchestrator gates green: frozen install, fixture npm ci, peers, types, build, 93/93 tests, published-contract, interfaces. Worker: latest probe chain green; missing-name error path demonstrated |
-| W3 | review | all | active | Independent REVIEW-LOOP round 1 on the whole diff |
+| W3 | review | all | done | Round 1 (2 reviewers: test correctness; manifests/harness/CI/docs) @bbb03a2: no findings → converged. Orchestrator reran probe chain vs latest: all steps pass |
 
 ## 5. Decision log
 
@@ -48,10 +48,11 @@ compatibility probe fails at **fixtures** for DSH `0.3.0-rc.3`, Cordis `4.2.1`.
 
 - F1 Local repro: `node scripts/prepare-compatibility.mjs /tmp/shake-compat` then fixture `npm install` → `ETARGET No matching version found for @deepseek-ai/dsh-tool-executor-native@0.3.0-rc.3`. Triage: Fix (in scope, drives W1). Root cause found (D2); fixed in W2. Closed.
 - F2 Audits fail on the migrated tree (see D6). Triage: Discard (out of scope for issue #10; separate audit workflow). Closed.
-- F3 Behaviour change in 0.3.0: a turn failing before its first step re-queues its input; `clear=true` checkpoint test sees two follow-up requests. Triage: Fix (update test to assert both requests; host behaviour, not plugin bug).
+- F3 Behaviour change in 0.3.0: a turn failing before its first step re-queues its input; `clear=true` checkpoint test sees two follow-up requests. Triage: Fix (update test to assert both requests; host behaviour, not plugin bug). Reviewer confirmed in dsh-agent-loop `inbox.returnClaims`. Closed.
 
 ## 7. Iteration log
 
 - I1 Created ledger; reproduced failure (ETARGET on tool-executor-native). Next: W1 research spike. Rejected: direct implementation (0.3.0 is a minor-family bump; API breaks likely, unknown).
 - I3 W2 done and gates green; engines keep `^22.23.4` (plugin/dev toolchain allow 22; DSH CLI never supported 22; README states CLI requirement) — refines D5. Next: REVIEW-LOOP round 1 (2 reviewers: correctness/tests; harness/manifests/docs). Rejected: single reviewer (manifests + harness + test semantics are distinct lenses).
+- I4 REVIEW-LOOP R1 converged (no Fix/Replan, no Discards). Final gate: orchestrator ran on bbb03a2 frozen install, fixture `npm ci`, peers, typecheck, build, 93/93 tests, published-contract, interfaces — all pass; latest probe chain (prepare → install → fixtures → peers → types → build → tests 93/93 → host → interfaces) against DSH 0.3.0-rc.3/Cordis 4.2.1 passes. AC1–AC5 verified. Goal closed; not pushed (issue closes when the default-branch scheduled check passes after merge).
 - I2 W1 done: no src changes needed; tests/fixture/manifests break. Next: single implementer W2 (Proportionality). Rejected: splitting harness and migration into parallel worktrees (both touch AGENTS/CHANGELOG; small). Would change plan: src-level break found during W2.
