@@ -1,6 +1,6 @@
 {
   "name": "dsh-shake",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "Third-party DeepSeek Harness host plugin for persistent, manual context reduction",
   "license": "MIT",
   "repository": {
