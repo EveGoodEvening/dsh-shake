@@ -43,6 +43,27 @@ const versions = Object.fromEntries(await Promise.all(names.map(async name => [
   // DSH publishes a synchronized family; individual service dist-tags can lag.
   isDsh(name) ? dsh.version : name === cordis.name ? cordis.version : (await latestManifest(name)).version,
 ])));
+// Repinning assumes every declared DSH name ships in the synchronized family.
+// A renamed or removed member needs a human migration, not a substitution, and
+// would otherwise surface later as an opaque install-time ETARGET.
+const missing = (await Promise.all(names.filter(isDsh).map(async name =>
+  (await isPublished(name, versions[name])) ? [] : [name],
+))).flat();
+await writeFile(resolve(workspace, 'upstream-versions.json'), `${JSON.stringify({
+  checkedAt: new Date().toISOString(),
+  channel: 'latest',
+  package: `${manifests[0].name}@${manifests[0].version}`,
+  declaredPeerDependencies,
+  versions,
+  missing,
+}, null, 2)}\n`);
+if (process.env.GITHUB_OUTPUT) {
+  await appendFile(process.env.GITHUB_OUTPUT, `dsh=${dsh.version}\ncordis=${cordis.version}\n`);
+}
+if (missing.length) {
+  throw new Error(`DSH family member(s) not published at ${dsh.version}: ${missing.join(', ')}. `
+    + 'They were renamed or removed upstream; migrate them per the @deepseek-ai/dsh docs/upgrade-guide.');
+}
 const cordisOverrides = Object.fromEntries(Object.entries(versions).filter(([name]) => isCordis(name)));
 for (const [index, manifest] of manifests.entries()) {
   for (const section of sections) {
@@ -65,16 +86,6 @@ await rm(resolve(workspace, '.verification/contracts/package-lock.json'), { forc
 await writeFile(resolve(workspace, 'pnpm-workspace.yaml'), `minimumReleaseAge: 0\noverrides:\n${
   Object.entries(cordisOverrides).map(([name, version]) => `  ${JSON.stringify(name)}: ${JSON.stringify(version)}`).join('\n')
 }\n`);
-await writeFile(resolve(workspace, 'upstream-versions.json'), `${JSON.stringify({
-  checkedAt: new Date().toISOString(),
-  channel: 'latest',
-  package: `${manifests[0].name}@${manifests[0].version}`,
-  declaredPeerDependencies,
-  versions,
-}, null, 2)}\n`);
-if (process.env.GITHUB_OUTPUT) {
-  await appendFile(process.env.GITHUB_OUTPUT, `dsh=${dsh.version}\ncordis=${cordis.version}\n`);
-}
 console.log(JSON.stringify({ workspace, versions }, null, 2));
 
 async function latestManifest(name) {
@@ -87,4 +98,19 @@ async function latestManifest(name) {
     throw new Error(`npm returned an invalid package version for ${name}`);
   }
   return manifest;
+}
+
+async function isPublished(name, version) {
+  // The abbreviated packument lists every published version without metadata.
+  const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(name)}`, {
+    headers: { accept: 'application/vnd.npm.install-v1+json' },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (response.status === 404) return false;
+  if (!response.ok) throw new Error(`npm packument resolution failed for ${name}: HTTP ${response.status}`);
+  const packument = await response.json();
+  if (packument.name !== name || typeof packument.versions !== 'object' || packument.versions === null) {
+    throw new Error(`npm returned an invalid packument for ${name}`);
+  }
+  return Object.hasOwn(packument.versions, version);
 }

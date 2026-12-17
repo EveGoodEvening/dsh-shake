@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
-import { Session, SessionSeq } from '@deepseek-ai/dsh-session'
+import { SessionSeq } from '@deepseek-ai/dsh-session'
+import { Session } from '@deepseek-ai/dsh-session-store'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { SessionQueryEngine } from '@deepseek-ai/dsh-session-query'
 import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
@@ -93,8 +94,8 @@ export async function runInterfaces({ ctx, agent, evidence = [] }) {
     const requestSeq = SessionSeq(session.seq)
     const control = session.append('user/message', createUserMessage({ content: [{ type: 'text', text: 'contract request pending' }], source: { kind: 'contract-control', status: 'pending', requestSeq } }), { surfaceOp: 'append' })
     assert.deepEqual(projection.stateOf(session), { status: 'pending', requestSeq })
-    assert.equal(Object.hasOwn(ctx.sessionProjections.snapshot(session).values, key), false)
-    assert.equal(ctx.sessionProjections.checkpoint(session)[key].ver, 1)
+    assert.equal(Object.hasOwn(ctx.sessionProjections.getProjections(session).values, key), false)
+    assert.equal(session.readonlyView().getStates([key]).meta[key].stateVersion, 1)
 
     const surfaceBefore = await query.readSurface(session.id)
     const target = surfaceBefore.events.find(e => e.type === 'tool/result' && e.data.message.isError !== true && toolPairingBalancedAfter(session, e.seq))
@@ -162,7 +163,8 @@ export async function runInterfaces({ ctx, agent, evidence = [] }) {
     session.append('user/message', createUserMessage({ content: [{ type: 'text', text: 'contract request cancelled' }], source: { kind: 'contract-control', status: 'cancelled', requestSeq } }), { surfaceOp: 'append' })
     assert.deepEqual(projection.stateOf(session), { status: 'cancelled', requestSeq })
     assert.equal(await ctx.sessions.flush(session), true)
-    record('projection-cancel-state', ctx.sessionProjections.checkpoint(session)[key])
+    const cancelState = session.readonlyView().getStates([key])
+    record('projection-cancel-state', { ver: cancelState.meta[key].stateVersion, seq: cancelState.meta[key].seq, val: cancelState.states[key] })
     // Query is an unrestricted host reader, not an authorization service.
     // Only a plugin-validated actual replacement plus matching control metadata
     // can authorize a recovery reference. Guessing a seq still reads raw data.

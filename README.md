@@ -16,14 +16,14 @@ A plugin for manually reducing context usage in **DeepSeek Harness (DSH)**. It r
 
 | Component | Declared support range | Verified baseline |
 | --- | --- | --- |
-| DeepSeek Harness (`@deepseek-ai/dsh` and the corresponding `@deepseek-ai/dsh-*` host services) | `>=0.2.2-rc.1 <0.2.3-0` (0.2.2 prereleases from `rc.1`, and `0.2.2` itself) | `0.2.2-rc.5` |
-| The Cordis fork used by DSH (`@deepseek-ai/cordis`) | `~4.1.0` (`>=4.1.0 <4.2.0`) | `4.1.0` |
+| DeepSeek Harness (`@deepseek-ai/dsh` and the corresponding `@deepseek-ai/dsh-*` host services) | `>=0.3.0-rc.3 <0.3.1-0` (0.3.0 prereleases from `rc.3`, and `0.3.0` itself) | `0.3.0-rc.3` |
+| The Cordis fork used by DSH (`@deepseek-ai/cordis`) | `~4.2.1` (`>=4.2.1 <4.3.0`) | `4.2.1` |
 
 The supported host service versions are defined by `peerDependencies` in [package.json](package.json). Cordis refers to `@deepseek-ai/cordis`, not the unscoped `cordis` package. Compatibility outside the ranges above is not guaranteed.
 
-This compatibility line no longer supports DSH `0.2.1` or Cordis `4.0`. Development and public-host fixture dependencies are pinned to the verified baseline above.
+This compatibility line no longer supports DSH `0.2.x` or Cordis `4.1`. Development and public-host fixture dependencies are pinned to the verified baseline above.
 
-- **Node.js:** `^22.23.4 || ^24.22.1 || >=26.12.1`. CI pins `24.22.1`; use a patched runtime with its normal CA verification enabled. Development retains pnpm `11.7.0`, while publishing uses npm `12.2.1`.
+- **Node.js:** `^22.23.4 || ^24.22.3 || >=26.13.1` for the plugin package. The DSH `0.3` CLI that hosts a Web profile itself requires `^24.22.3 || >=26.13.1`. CI pins `24.22.3`; use a patched runtime with its normal CA verification enabled. Development retains pnpm `11.7.0`, while publishing uses npm `12.2.1`.
 - **Environment:** An initialized DSH Web profile.
 
 Install `dsh-shake@latest` from npm.

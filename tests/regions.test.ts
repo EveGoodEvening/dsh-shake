@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Message } from '@deepseek-ai/dsh-llm'
 import { MessageId, ToolCallId } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId, SessionSeq, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionId, SessionSeq, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { detachedSession } from './fixtures/session.js'
 import { planShakeRegions, renderShakeMessage, SHAKE_EXCERPT_PREFIX, type ShakePlannerServices } from '../src/regions.js'
 import { parseShakeConfig } from '../src/config.js'
 import { checksumShakeText, ShakeExcerptSchema } from '../src/state.js'
@@ -27,7 +28,7 @@ function fixture(messages: Message[], prices = messages.map(() => 100), processe
     },
     tokenMeter: { measure: vi.fn(() => ({ nodes: prices.map((tokens, seq) => ({ seq, tokens })) })), estimateMessage },
   } as unknown as ShakePlannerServices
-  const session = Session.create(SessionId('test'))
+  const session = detachedSession(SessionId('test'))
   return { session, services }
 }
 function message(role: Message['role'], text: string, extra: { content?: Message['content']; isError?: boolean } = {}): Message {

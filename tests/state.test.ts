@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session } from '@deepseek-ai/dsh-session'
+import { detachedSession } from './fixtures/session.js'
 import { MessageId } from '@deepseek-ai/dsh-llm'
 import { DEFAULT_SHAKE_CONFIG, parseShakeConfig } from '../src/config.js'
 import {
@@ -43,7 +44,7 @@ describe('durable shake consumer boundaries', () => {
     }
   })
   it.each(['\n', '\r', '\r\n', '\u2028', '\u2029'])('rejects trailing line terminator %j in canonical values', terminator => {
-    const session = Session.create(SessionId('canonical-test'))
+    const session = detachedSession(SessionId('canonical-test'))
     const request = fixture(session).current!
     const ref = { version: 1 as const, operationId: request.operationId, requestSeq: request.requestSeq, regionIndex: 0 }
     const formatted = formatShakeRef(ref)
@@ -56,7 +57,7 @@ describe('durable shake consumer boundaries', () => {
     expect(() => parseShakeRef(formatted + terminator)).toThrow()
   })
   it('requires original nonoverlapping ranges at or before the cutoff without text copies', () => {
-    const session = Session.create(SessionId('range-test'))
+    const session = detachedSession(SessionId('range-test'))
     const control = fixture(session)
     const request = control.current!
     expect(ShakeRequestSchema.parse(request)).toEqual(request)
@@ -66,7 +67,7 @@ describe('durable shake consumer boundaries', () => {
     expect(() => ShakeRequestSchema.parse({ ...request, regions: [{ ...request.regions[0], eventSeq: request.requestSeq }] })).toThrow()
   })
   it('restores whole pending state, keeps unrelated reference, and suppresses parent intent', () => {
-    const parent = Session.create(SessionId('parent'))
+    const parent = detachedSession(SessionId('parent'))
     const source = fixture(parent)
     const event = controlEvent(parent, source)
     const initial = shakeProjection.init(parent.header, parent.inheritedEventCount)
@@ -76,13 +77,13 @@ describe('durable shake consumer boundaries', () => {
       id: MessageId('unrelated'), role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Unrelated' }],
     }, { surfaceOp: 'append' })
     expect(applyShakeEvent(pending, unrelated)).toBe(pending)
-    const child = Session.create(SessionId('child'))
+    const child = detachedSession(SessionId('child'))
     const inherited = applyShakeEvent(shakeProjection.init(child.header, child.inheritedEventCount), event)
     expect(inherited.current).toBeNull()
     expect(() => ShakeStateSchema.parse({ ...pending, sessionId: child.id })).toThrow()
   })
   it('replaces current state with the bounded last result and rejects unknown schemas', () => {
-    const session = Session.create(SessionId('outcome-test'))
+    const session = detachedSession(SessionId('outcome-test'))
     const source = fixture(session)
     const pending = applyShakeEvent(shakeProjection.init(session.header, session.inheritedEventCount), controlEvent(session, source))
     const result = { operationId: source.operationId, sessionId: session.id,
