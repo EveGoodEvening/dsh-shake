@@ -32,8 +32,8 @@ compatibility probe fails at **fixtures** for DSH `0.3.0-rc.3`, Cordis `4.2.1`.
 | ID | Kind | AC | Status | Notes |
 |---|---|---|---|---|
 | W1 | research | AC1, AC2, AC3 | done | Report: research/dsh-0.3.0-delta.md; prototype 93/93 green in /tmp/shake-compat |
-| W2 | impl | AC2, AC3, AC4, AC5 | active | Apply migration in checkout |
-| W3 | review | all | todo | Independent REVIEW-LOOP on the whole diff + local probe rerun |
+| W2 | impl | AC2, AC3, AC4, AC5 | done | Orchestrator gates green: frozen install, fixture npm ci, peers, types, build, 93/93 tests, published-contract, interfaces. Worker: latest probe chain green; missing-name error path demonstrated |
+| W3 | review | all | active | Independent REVIEW-LOOP round 1 on the whole diff |
 
 ## 5. Decision log
 
@@ -46,11 +46,12 @@ compatibility probe fails at **fixtures** for DSH `0.3.0-rc.3`, Cordis `4.2.1`.
 
 ## 6. Findings and open questions
 
-- F1 Local repro: `node scripts/prepare-compatibility.mjs /tmp/shake-compat` then fixture `npm install` → `ETARGET No matching version found for @deepseek-ai/dsh-tool-executor-native@0.3.0-rc.3`. Triage: Fix (in scope, drives W1). Root cause found (D2); fix in W2.
+- F1 Local repro: `node scripts/prepare-compatibility.mjs /tmp/shake-compat` then fixture `npm install` → `ETARGET No matching version found for @deepseek-ai/dsh-tool-executor-native@0.3.0-rc.3`. Triage: Fix (in scope, drives W1). Root cause found (D2); fixed in W2. Closed.
 - F2 Audits fail on the migrated tree (see D6). Triage: Discard (out of scope for issue #10; separate audit workflow). Closed.
 - F3 Behaviour change in 0.3.0: a turn failing before its first step re-queues its input; `clear=true` checkpoint test sees two follow-up requests. Triage: Fix (update test to assert both requests; host behaviour, not plugin bug).
 
 ## 7. Iteration log
 
 - I1 Created ledger; reproduced failure (ETARGET on tool-executor-native). Next: W1 research spike. Rejected: direct implementation (0.3.0 is a minor-family bump; API breaks likely, unknown).
+- I3 W2 done and gates green; engines keep `^22.23.4` (plugin/dev toolchain allow 22; DSH CLI never supported 22; README states CLI requirement) — refines D5. Next: REVIEW-LOOP round 1 (2 reviewers: correctness/tests; harness/manifests/docs). Rejected: single reviewer (manifests + harness + test semantics are distinct lenses).
 - I2 W1 done: no src changes needed; tests/fixture/manifests break. Next: single implementer W2 (Proportionality). Rejected: splitting harness and migration into parallel worktrees (both touch AGENTS/CHANGELOG; small). Would change plan: src-level break found during W2.

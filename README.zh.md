@@ -16,14 +16,14 @@
 
 | 组件 | 声明支持范围 | 已验证基线 |
 | --- | --- | --- |
-| DeepSeek Harness（`@deepseek-ai/dsh` 及对应的 `@deepseek-ai/dsh-*` 宿主服务） | `>=0.2.2-rc.1 <0.2.3-0`（`rc.1` 起的 0.2.2 预发布版及 `0.2.2` 正式版） | `0.2.2-rc.5` |
-| DSH 使用的 Cordis fork（`@deepseek-ai/cordis`） | `~4.1.0`（`>=4.1.0 <4.2.0`） | `4.1.0` |
+| DeepSeek Harness（`@deepseek-ai/dsh` 及对应的 `@deepseek-ai/dsh-*` 宿主服务） | `>=0.3.0-rc.3 <0.3.1-0`（`rc.3` 起的 0.3.0 预发布版及 `0.3.0` 正式版） | `0.3.0-rc.3` |
+| DSH 使用的 Cordis fork（`@deepseek-ai/cordis`） | `~4.2.1`（`>=4.2.1 <4.3.0`） | `4.2.1` |
 
 宿主服务的支持范围以 [package.json](package.json) 的 `peerDependencies` 为准。Cordis 指 `@deepseek-ai/cordis`，不是未加 scope 的 `cordis` 包；不承诺上述范围以外的版本兼容。
 
-此兼容性分支不再支持 DSH `0.2.1` 或 Cordis `4.0`。开发依赖与公开宿主验证夹具精确固定到上述已验证基线。
+此兼容性分支不再支持 DSH `0.2.x` 或 Cordis `4.1`。开发依赖与公开宿主验证夹具精确固定到上述已验证基线。
 
-- **Node.js：** `^22.23.4 || ^24.22.1 || >=26.12.1`。CI 固定使用 `24.22.1`，请使用已修补的运行时并保留正常 CA 校验。开发仍使用 pnpm `11.7.0`，发布使用 npm `12.2.1`。
+- **Node.js：** 插件包要求 `^22.23.4 || ^24.22.3 || >=26.13.1`；承载 Web 配置的 DSH `0.3` CLI 本身要求 `^24.22.3 || >=26.13.1`。CI 固定使用 `24.22.3`，请使用已修补的运行时并保留正常 CA 校验。开发仍使用 pnpm `11.7.0`，发布使用 npm `12.2.1`。
 - **使用环境：** 已初始化的 DSH Web profile。
 
 可通过 npm 安装 `dsh-shake@latest`。

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import Commands from '@deepseek-ai/dsh-commands'
 import Projections from '@deepseek-ai/dsh-session-projection'
 import Query, { SessionQueryError } from '@deepseek-ai/dsh-session-query'
@@ -23,10 +25,19 @@ class CommandTestQuery extends Query {
 
 async function fixture() {
   const ctx = new Context()
-  const plugins = [ctx.plugin(SessionStore), ctx.plugin(Commands), ctx.plugin(Projections),
+  const plugins = [ctx.plugin(SessionStore), ctx.plugin(PersistedSessionDataService), ctx.plugin(Commands), ctx.plugin(Projections),
     ctx.plugin(Agents), ctx.plugin(CommandTestQuery), ctx.plugin(Meter), ctx.plugin(ShakeStateStore)]
   await Promise.all(plugins)
-  const session = ctx.sessions.create(SessionId('commands-test'))
+  // 0.3 removed SessionStore.create: create data, prepare, flush, then enter
+  // and announce under the owning effect; close the data after teardown.
+  const data = await ctx.sessionData.create(SessionId('commands-test'))
+  const session = ctx.sessions.prepare(data, { mode: 'create' })
+  await data.flush()
+  ctx.effect(() => {
+    const leave = ctx.sessions.enter(session)
+    ctx.sessions.announce(session)
+    return async () => { leave(); await data.close() }
+  })
   const modelSelection = await ctx.sessionProjections.register(modelSelectionProjectionDefinition)
   registerShakeCommand(ctx, parseShakeConfig({ protectedTokens: 0 }))
   let occupied = false

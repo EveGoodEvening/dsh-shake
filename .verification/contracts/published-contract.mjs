@@ -6,7 +6,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { Context } from '@deepseek-ai/cordis';
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session';
+import { SessionId } from '@deepseek-ai/dsh-session';
+import SessionStore from '@deepseek-ai/dsh-session-store';
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted';
 import AgentLoop from '@deepseek-ai/dsh-agent-loop';
 import Commands from '@deepseek-ai/dsh-commands';
 import Query from '@deepseek-ai/dsh-session-query-sqlite';
@@ -17,7 +19,7 @@ import LlmRuntime from '@deepseek-ai/dsh-llm';
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
 import ToolRuntime from '@deepseek-ai/dsh-tools';
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native';
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native';
 import { installLlmReplay } from '@deepseek-ai/dsh-llm-replay';
 import * as JsonlPersistence from '@deepseek-ai/dsh-session-persistence-jsonl';
 import { z } from 'zod';
@@ -71,7 +73,7 @@ export async function installRecoveryCoexistence(host, { thresholdRatio = 0.99 }
   };
 }
 
-const VERSION = process.env.SHAKE_COMPAT_DSH_VERSION ?? '0.2.2-rc.5';
+const VERSION = process.env.SHAKE_COMPAT_DSH_VERSION ?? '0.3.0-rc.3';
 const CONTROL_KIND = 'published-contract-control';
 const CONTROL_SOURCE = { kind: CONTROL_KIND, schema: 1, operation: 'contract-operation', candidates: [{ event: 1, block: 0 }], policy: { protectedTokens: 4000 } };
 const ORIGINAL = 'Filesystem evidence: α😀𠮷\n' + 'retained original tool content\n'.repeat(400);
@@ -137,9 +139,9 @@ export async function createContractHost({ directory, resumeId, persistence = tr
     // Compose the public services before waiting for startup. Awaiting each
     // registration during composition can strand dependency-driven activation.
     const plugins = [
-      ['llm', LlmRuntime], ['sessions', SessionStore],
+      ['llm', LlmRuntime], ['sessions', SessionStore], ['sessionData', PersistedSessionDataService],
       ['sessionProjections', SessionProjectionRegistry], ['systemPrompt', SystemPrompt, {}],
-      ['tools', ToolRuntime], ['nativeToolExecutor', NativeToolExecutor], ['agents', AgentRegistry],
+      ['tools', ToolRuntime], ['nativeToolRegistry', NativeToolRegistry], ['agents', AgentRegistry],
       ['commands', Commands], ['sessionQuery', Query, { path: ':memory:' }], ['tokenMeter', TokenMeter],
       ...(persistence ? [['sessionPersistence', JsonlPersistence, { root: join(directory, 'sessions'), compression: 'none' }]] : []),
     ].map(([name, plugin, config]) => [name, ctx.plugin(plugin, config)]);
@@ -180,7 +182,7 @@ export async function createContractHost({ directory, resumeId, persistence = tr
       apply: (state, event) => event.type === 'user/message' && event.data.source.kind === CONTROL_KIND
         ? { source: event.data.source, eventSeq: event.seq } : state,
     }));
-    await stage('startup/agentLoop', () => ctx.plugin(AgentLoop, { agents: [] }));
+    await stage('startup/agentLoop', () => ctx.plugin(AgentLoop));
     const agentOptions = { provider: 'contract-replay', model: 'contract-model' };
     handle = await stage(resumeId ? 'agent/resume' : 'agent/create', () => resumeId
       ? ctx.agents.resume({ resumeSessionId: SessionId(resumeId), agentOptions })

@@ -19,13 +19,13 @@ interface Host {
 // Deliberately load the separate pinned published-package consumer fixture.
 const fixturePath = new URL('../.verification/contracts/published-contract.mjs', import.meta.url).href
 const fixture = await import(fixturePath) as {
-  createContractHost(options?: { assistantText?: string, usageAnchor?: boolean }): Promise<Host>
+  createContractHost(options?: { assistantText?: string, usageAnchor?: boolean, laterResponseCount?: number }): Promise<Host>
   prepareToolHistory(host: Host): Promise<SessionEvent<'tool/result'>>
 }
 const hosts: Host[] = []
 afterEach(async () => { for (const host of hosts.splice(0)) await host.close() })
-async function history(usageAnchor = false) {
-  const host = await fixture.createContractHost({ assistantText: 'before\n```ts\n' + 'x'.repeat(8000) + '\n```\nafter', usageAnchor })
+async function history(usageAnchor = false, laterResponseCount = 1) {
+  const host = await fixture.createContractHost({ assistantText: 'before\n```ts\n' + 'x'.repeat(8000) + '\n```\nafter', usageAnchor, laterResponseCount })
   hosts.push(host)
   await host.ctx.plugin(shake, parseShakeConfig({ protectedTokens: 0 }))
   const original = await fixture.prepareToolHistory(host)
@@ -187,7 +187,9 @@ describe('durable replacements in the real next request', () => {
   }, 30000)
 
   it.each([false, true])('recovers an aborted rejected completion checkpoint (clear=%s)', async clear => {
-    const { host } = await history()
+    // 0.3 returns input claimed by a turn that fails before step/start to the
+    // queue head; the blocked clear's followup is then delivered by its own step.
+    const { host } = await history(false, clear ? 2 : 1)
     const request = await schedule(host)
     const before = host.requests.length
     // Drain existing persistence before installing the deferred checkpoint.
@@ -242,7 +244,10 @@ describe('durable replacements in the real next request', () => {
       expect(host.requests.length).toBe(before)
     }
     await followup(host)
-    expect(host.requests.length).toBe(before + 1)
+    expect(host.requests.length).toBe(before + (clear ? 2 : 1))
+    const delivered = host.requests.at(-1)!.filter(message => message.role === 'user'
+      && message.content.some(block => block.type === 'text' && block.text === 'Continue naturally.'))
+    expect(delivered).toHaveLength(clear ? 2 : 1)
     expect(host.ctx.shakeState.stateOf(host.agent.session).current).toBeNull()
   }, 30000)
 })
