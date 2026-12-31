@@ -52,6 +52,7 @@ async function fixture() {
       occupied = true
       try { return await task(new AbortController().signal) } finally { occupied = false }
     },
+    wake() { throw new Error('must not wake the agent') },
     send() { throw new Error('must not schedule') }, followup() { throw new Error('must not schedule') },
     steer() { throw new Error('must not schedule') }, inject() { throw new Error('must not schedule') },
     cancel() { throw new Error('must not cancel unrelated work') }, async whenIdle() {},

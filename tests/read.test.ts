@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, ToolCallId, type ContentBlock } from '@deepseek-ai/dsh-llm'
-import { buildForkSeed, SessionId, SessionLogOffset, SessionSeq, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionId, SessionSeq, type SessionEvent } from '@deepseek-ai/dsh-session'
 import { setTimeout as delay } from 'node:timers/promises'
 import * as shake from '../src/index.js'
 import { parseShakeConfig } from '../src/config.js'
@@ -55,12 +55,13 @@ function read(host: Host, args: ShakeReadArgs, services: ShakeReadServices = hos
   return readShakeText(services, host.agent, args, abortSignal, policy)
 }
 async function child(host: Host, name: string, boundary?: number) {
-  const events = boundary === undefined ? [] : (await host.ctx.sessionQuery.readSession(host.agent.session.id)).events
-  const handle = await host.ctx.agents.create({ sessionId: SessionId(name),
-    meta: boundary === undefined ? { parentSession: host.agent.session.id } : { isSeeded: true },
-    ...(boundary === undefined ? {} : { seed: buildForkSeed(events, SessionSeq(boundary)), inheritedEventCount: SessionLogOffset(boundary + 1) }),
-    agentOptions: { provider: 'contract-replay', model: 'contract-model' },
-  })
+  const sessionId = SessionId(name)
+  const agentOptions = { ...host.agent.options }
+  const data = boundary === undefined ? undefined
+    : await host.agent.session.readonlyView().fork(sessionId, { at: SessionSeq(boundary) })
+  const handle = data
+    ? await host.ctx.agents.createFromData(data, { agentOptions })
+    : await host.ctx.agents.create({ sessionId, meta: { parentSession: host.agent.session.id }, agentOptions })
   closers.push(() => handle.dispose())
   return handle.agent
 }
@@ -118,11 +119,15 @@ describe('shake_read authorization and code-point pagination', () => {
   it('requires the original, request and landed replacement in the actual inherited prefix', async () => {
     const { host, request, ref } = await history()
     const pending = await child(host, 'read-pending-fork', request.requestSeq)
+    expect(pending.session.inheritedEventCount).toBe(request.requestSeq + 1)
     await land(host)
     expect((await dispatch(host, { ref }, pending)).isError).toBe(true)
     const metadataOnly = await child(host, 'read-parent-pointer-only')
+    expect(metadataOnly.session.header.parentSession).toBe(host.agent.session.id)
+    expect(metadataOnly.session.inheritedEventCount).toBe(0)
     expect((await dispatch(host, { ref }, metadataOnly)).isError).toBe(true)
     const fork = await child(host, 'read-landed-fork', host.agent.session.seq - 1)
+    expect(fork.session.inheritedEventCount).toBe(host.agent.session.seq)
     expect(fork.session.header.parentSession).toBeUndefined()
     const parent = await read(host, { ref, limit: 17 })
     const result = await dispatch(host, { ref, limit: 17 }, fork)

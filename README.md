@@ -16,21 +16,19 @@ A plugin for manually reducing context usage in **DeepSeek Harness (DSH)**. It r
 
 | Component | Declared support range | Verified baseline |
 | --- | --- | --- |
-| DeepSeek Harness (`@deepseek-ai/dsh` and the corresponding `@deepseek-ai/dsh-*` host services) | `>=0.3.0-rc.3 <0.3.1-0` (0.3.0 prereleases from `rc.3`, and `0.3.0` itself) | `0.3.0-rc.3` |
-| The Cordis fork used by DSH (`@deepseek-ai/cordis`) | `~4.2.1` (`>=4.2.1 <4.3.0`) | `4.2.1` |
+| DeepSeek Harness (`@deepseek-ai/dsh` and the corresponding `@deepseek-ai/dsh-*` host services) | `>=0.4.0-rc.2 <0.4.1-0` (0.4.0 prereleases from `rc.2`, and `0.4.0` itself) | `0.4.0-rc.2` |
+| The Cordis fork used by DSH (`@deepseek-ai/cordis`) | `~4.3.0` (`>=4.3.0 <4.4.0`) | `4.3.0` |
 
 The supported host service versions are defined by `peerDependencies` in [package.json](package.json). Cordis refers to `@deepseek-ai/cordis`, not the unscoped `cordis` package. Compatibility outside the ranges above is not guaranteed.
 
-This compatibility line no longer supports DSH `0.2.x` or Cordis `4.1`. Development and public-host fixture dependencies are pinned to the verified baseline above.
+Development and public-host fixture dependencies are pinned to the verified baseline above.
 
-- **Node.js:** `^22.23.4 || ^24.22.3 || >=26.13.1` for the plugin package. The DSH `0.3` CLI that hosts a Web profile itself requires `^24.22.3 || >=26.13.1`. CI pins `24.22.3`; use a patched runtime with its normal CA verification enabled. Development retains pnpm `11.7.0`, while publishing uses npm `12.2.1`.
+- The plugin supports **Node.js** `^22.23.4 || ^24.22.3 || >=26.13.1`. The DSH `0.4` CLI requires `^24.22.3 || >=26.13.1` to host a Web profile. CI pins Node.js `24.22.3`. Use a patched runtime with normal CA verification enabled. Development uses pnpm `11.7.0` and publishing uses npm `12.2.1`.
 - **Environment:** An initialized DSH Web profile.
-
-Install `dsh-shake@latest` from npm.
 
 ### Install into a Web Profile
 
-Check the DSH version, then install `dsh-shake@latest` from npm:
+Check the DSH version before installing. If you still use DSH `0.3.0-rc.3` with Cordis `4.2.1`, replace `dsh-shake@latest` with `dsh-shake@0.0.8` in the command below.
 
 ```sh
 dsh --version

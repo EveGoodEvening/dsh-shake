@@ -125,7 +125,7 @@ export const ShakeStateSchema = z.object({
 })
 export type ShakeState = z.output<typeof ShakeStateSchema>
 
-declare module '@deepseek-ai/dsh-llm/message' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'dsh-shake-control': ShakeControl
     'dsh-shake-excerpt': ShakeExcerpt

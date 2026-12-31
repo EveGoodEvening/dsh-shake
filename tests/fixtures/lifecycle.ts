@@ -6,7 +6,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { Message } from '@deepseek-ai/dsh-llm'
-import { SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
+import { SessionId, SessionSeq } from '@deepseek-ai/dsh-session'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import * as shake from '../../src/index.js'
 import { parseShakeConfig } from '../../src/config.js'
@@ -269,12 +269,13 @@ export async function concurrentSessions() {
     const a = await open({ sessionId: 'concurrent-a' })
     await a.ctx.plugin(shake, policy)
     await fixture.prepareToolHistory(a)
-    const seed = (await a.ctx.sessionQuery.readSession(a.agent.session.id)).events
-    const handle = await a.ctx.agents.create({ sessionId: SessionId('concurrent-b'),
-      meta: { isSeeded: true, parentSession: a.agent.session.id }, seed, inheritedEventCount: SessionLogOffset(seed.length),
-      agentOptions: { provider: 'contract-replay', model: 'contract-model' } })
+    const data = await a.agent.session.readonlyView().fork(SessionId('concurrent-b'), {
+      at: SessionSeq(a.agent.session.seq - 1), meta: { parentSession: a.agent.session.id },
+    })
+    const handle = await a.ctx.agents.createFromData(data, { agentOptions: { ...a.agent.options } })
     const b: Host = { ...a, agent: handle.agent, close: () => handle.dispose() }
     try {
+      assert.equal(b.agent.session.inheritedEventCount, a.agent.session.seq)
       const [ra, rb] = await Promise.all([schedule(a), schedule(b)])
       assert.notEqual(ra.operationId, rb.operationId)
       await command(a, '/shake cancel')

@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { Context } from '@deepseek-ai/cordis';
-import { SessionId } from '@deepseek-ai/dsh-session';
+import { SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session';
 import SessionStore from '@deepseek-ai/dsh-session-store';
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted';
 import AgentLoop from '@deepseek-ai/dsh-agent-loop';
@@ -73,7 +73,7 @@ export async function installRecoveryCoexistence(host, { thresholdRatio = 0.99 }
   };
 }
 
-const VERSION = process.env.SHAKE_COMPAT_DSH_VERSION ?? '0.3.0-rc.3';
+const VERSION = process.env.SHAKE_COMPAT_DSH_VERSION ?? '0.4.0-rc.2';
 const CONTROL_KIND = 'published-contract-control';
 const CONTROL_SOURCE = { kind: CONTROL_KIND, schema: 1, operation: 'contract-operation', candidates: [{ event: 1, block: 0 }], policy: { protectedTokens: 4000 } };
 const ORIGINAL = 'Filesystem evidence: α😀𠮷\n' + 'retained original tool content\n'.repeat(400);
@@ -184,11 +184,16 @@ export async function createContractHost({ directory, resumeId, persistence = tr
     }));
     await stage('startup/agentLoop', () => ctx.plugin(AgentLoop));
     const agentOptions = { provider: 'contract-replay', model: 'contract-model' };
-    handle = await stage(resumeId ? 'agent/resume' : 'agent/create', () => resumeId
-      ? ctx.agents.resume({ resumeSessionId: SessionId(resumeId), agentOptions })
-      : ctx.agents.create({ sessionId: SessionId(sessionId), meta: { cwd: directory,
-        ...(seed ? { isSeeded: true, parentSession: SessionId(parentSessionId) } : {}) },
-        ...(seed ? { seed, inheritedEventCount: seed.length } : {}), agentOptions }));
+    handle = await stage(resumeId ? 'agent/resume' : 'agent/create', async () => {
+      if (resumeId) return ctx.agents.resume({ resumeSessionId: SessionId(resumeId), agentOptions });
+      const id = SessionId(sessionId);
+      if (!seed) return ctx.agents.create({ sessionId: id, meta: { cwd: directory }, agentOptions });
+      // Recovery tests import a captured prefix into a separate host, including deliberately altered evidence.
+      const data = await ctx.sessionData.create(id, {
+        cwd: directory, isSeeded: true, parentSession: SessionId(parentSessionId),
+      }, { seed, inheritedEventCount: SessionLogOffset(seed.length) });
+      return ctx.agents.createFromData(data, { agentOptions });
+    });
     return {
       ctx, agent: handle.agent, replay, requests, directory, projection,
       close,

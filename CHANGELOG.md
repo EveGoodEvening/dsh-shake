@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### 变更
+
+- 将已验证宿主基线升级至 DSH `0.4.0-rc.2` 和 `@deepseek-ai/cordis` `4.3.0`，同步开发依赖、独立 npm 验证夹具及两套锁文件。宿主 peer 范围更新为 `>=0.4.0-rc.2 <0.4.1-0` 和 `~4.3.0`。使用上一代宿主的用户可继续使用 `dsh-shake@0.0.8`。
+- 修复上游兼容性检查失败（#12）。命令测试补齐 `Agent.wake()`，分叉测试改用 `session.readonlyView().fork()`，恢复测试通过 `sessionData.create()` 导入历史。两者都通过 `agents.createFromData()` 启动会话，并验证子会话只能回读实际继承的替换内容。
+- 将消息来源的类型扩展迁移到 `@deepseek-ai/dsh-llm/types`。插件运行逻辑与持久化格式保持不变。
+
 ## 0.0.8 - 2026-12-17
 
 ### 变更
